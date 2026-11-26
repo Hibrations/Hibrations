@@ -91,7 +91,8 @@
       const sx = (s.x * w + sec * 0.035) % w, a = k.stars * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(sec / 3.2 + s.ph))) * (1 - s.y * 0.6);
       x.fillStyle = 'rgba(236,230,216,' + a.toFixed(3) + ')'; x.beginPath(); x.arc(sx, 8 + s.y * h, s.s, 0, 6.3); x.fill();
     }
-    // the moon, drawn from its real phase
+    // the moon, drawn from its real phase (not where the page's band has data-moon="off": see shell.js buildSky)
+    if (c.dataset.moon !== 'off') {
     const m = moon(now), R = +c.dataset.moonR || 12, mx = w - (+c.dataset.moonX || 40), my = +c.dataset.moonY || Math.min(142, h - 60), kk = Math.cos(2 * Math.PI * m.p);
     x.save(); x.translate(mx, my);
     g = x.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 3.2); g.addColorStop(0, 'rgba(236,230,216,.16)'); g.addColorStop(1, 'rgba(236,230,216,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, R * 3.2, 0, 6.3); x.fill();
@@ -99,6 +100,7 @@
     if (m.p > 0.5) x.scale(-1, 1);
     x.fillStyle = '#EDE7D6'; x.beginPath(); x.arc(0, 0, R, -Math.PI / 2, Math.PI / 2); x.ellipse(0, 0, Math.max(R * Math.abs(kk), 0.01), R, 0, Math.PI / 2, -Math.PI / 2, kk > 0); x.closePath(); x.fill();
     x.restore();
+    }
     g = x.createLinearGradient(0, h - 64, 0, h); g.addColorStop(0, rgba(bg, 0)); g.addColorStop(1, bg); x.fillStyle = g; x.fillRect(0, h - 64, w, 64);
     c.dataset.drawn = String(Date.now());
   }

@@ -45,13 +45,13 @@
 
   // file: from the apps/ root. portal: the name the Portal's own Shell.goTo knows (healing is 'grimoire' there).
   const TEMPLES = {
-    portal:      { name: 'Portal', short: 'Today', word: 'the crossroads', file: 'index.html', dir: 'a' },
+    portal:      { name: 'Portal', short: 'Today', word: 'the crossroads', file: 'index.html', dir: 'a', moon: true },
     body:        { name: 'Body Temple', short: 'Body', word: 'earth', sub: 'the vessel', file: 'body/index.html', dir: 'garr' },
-    inner:       { name: 'Inner Temple', short: 'Inner', word: 'sun', sub: 'the witness', file: 'inner_temple.html', dir: 'hekka' },
-    breath:      { name: 'Breath Temple', short: 'Breath', word: 'air', sub: 'breath and energy', file: 'breath_temple.html', dir: 'hekka' },
-    healing:     { name: 'Healing Temple', short: 'Healing', word: 'repair', sub: 'qi, reiki, prana', file: 'healing_temple.html', portal: 'grimoire', dir: 'hekka' },
+    inner:       { name: 'Inner Temple', short: 'Inner', word: 'sun', sub: 'the witness', file: 'inner_temple.html', dir: 'hekka', moon: true },
+    breath:      { name: 'Breath Temple', short: 'Breath', word: 'air', sub: 'breath and energy', file: 'breath_temple.html', dir: 'hekka', moon: true },
+    healing:     { name: 'Healing Temple', short: 'Healing', word: 'repair', sub: 'qi, reiki, prana', file: 'healing_temple.html', portal: 'grimoire', dir: 'hekka', moon: true },
     beast:       { name: 'Beast Temple', short: 'Beast', word: 'fire', sub: 'primal, field, charge', file: 'beast_temple.html', dir: 'rak', note: 'this phone only' },
-    observatory: { name: 'Observatory', short: 'Observatory', word: 'night', sub: 'the chart, the draw', file: 'observatory/index.html', dir: 'hekka' },
+    observatory: { name: 'Observatory', short: 'Observatory', word: 'night', sub: 'the chart, the draw', file: 'observatory/index.html', dir: 'hekka', moon: true },
     village:     { name: 'Village', short: 'Village', word: 'hearth', sub: 'Nagavar', file: 'village/index.html', dir: 'a' },
     vocal:       { name: 'Vocal Temple', short: 'Vocal', word: 'steadiness', sub: 'the throat', file: 'vocal.html', dir: 'garr' },
     strings:     { name: 'Strings', short: 'Strings', word: 'play', sub: 'the hands learn', file: 'strings.html', dir: 'paa' },
@@ -368,6 +368,10 @@
   function buildSky() {
     if (document.body.dataset.sky === 'off' || document.querySelector('canvas.ts-sky')) return;
     const c = el('canvas', 'ts-sky'), g = el('div', 'ts-grain');
+    // Lek, 11-26: the moon is drawn on home and where the sky is the subject (Hekka's temples: Observatory, Breath,
+    // Healing, Inner). Every other temple keeps the band, its stars and its light, without the moon. <body data-moon="on|off"> overrides.
+    const mo = document.body.dataset.moon;
+    if (mo === 'off' || (mo !== 'on' && !(T && T.moon))) c.dataset.moon = 'off';
     document.body.insertBefore(g, document.body.firstChild);
     document.body.insertBefore(c, g);
     const mount = () => { if (window.TempleSky) window.TempleSky.mount(c); };
