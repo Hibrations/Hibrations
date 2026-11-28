@@ -49,7 +49,7 @@ html[data-baby] body:not(.bb-open) #bb-date .bb-src { display: none; }   /* the 
 <body data-temple="baby">
 <header class="ts-head">
   <div class="ts-hrow">
-    <div class="ts-tt"><b>Baby</b><span>the night-shift board · Patrick's first weeks</span></div>
+    <div class="ts-tt"><b>Baby</b><span>the night-shift board · the first weeks</span></div>
   </div>
   <p class="ts-guide">A house with a lit window. Her chair first.</p>
 </header>
@@ -67,10 +67,10 @@ html[data-baby] body:not(.bb-open) #bb-date .bb-src { display: none; }   /* the 
   <div id="bb-min" hidden></div>
   <button class="ts-btn" id="bb-full" type="button" hidden aria-expanded="false">The full board</button>
 
-  <!-- 1. the chair for Patrick's mum, written first -->
+  <!-- 1. the chair for mum, written first -->
   <section class="ts-card bb-lines" id="bb-mum">
     <div class="ts-eyebrow">her chair · written first</div>
-    <h2>Patrick's mum</h2>
+    <h2>Mum</h2>
     <p>She is a person at this table. Her chair is fixed, never a fill-in slot.</p>
     <p>Her sleep block is set first each week, by her. These six lines are hers, in her words. Nobody fills them in for her, and nothing here decides for her.</p>
     <div id="bb-mum-cells"></div>
@@ -137,11 +137,7 @@ html[data-baby] body:not(.bb-open) #bb-date .bb-src { display: none; }   /* the 
   }
 
   // ---------- the next date: one, never a wall ----------
-  // SOURCE: Baby/barsel/barsel_timeline.md (Malee, 2026-11-01, updated 2026-11-04), copied on 2026-11-14. The seven dates
-  // are the ones Malee's board lists for the strip (night_shift_board.md §5), in the timeline's own words. The file wins:
-  // if it changes, change these. "until" is the last day a line is still the next one; the two "about" lines have no day
-  // in the file, so they stand until their month is over. Left out, as on Malee's strip: the dagpenge application day
-  // (8 weeks after the first leave day, which moves) and 5 Jan 2036.
+  // The dates are private and not on the public site (Lek, 2026-11-28); see shell.js.
   // step 11: the list itself now lives in shell.js (TempleShell.babyDates), so home's top line reads the same one.
   var DATES = (window.TempleShell && TempleShell.babyDates) || [];
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }

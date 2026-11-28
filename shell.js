@@ -183,20 +183,10 @@
 
   // ── step 11: baby season ──
   // The dates of the Baby page's strip, kept here so home and the Baby page read one list.
-  // SOURCE: Baby/barsel/barsel_timeline.md (Malee, 2026-11-01, updated 2026-11-04), copied on 2026-11-14. The seven dates
-  // are the ones Malee's board lists for the strip (night_shift_board.md §5), in the timeline's own words. The file wins:
-  // if it changes, change these. "until" is the last day a line is still the next one; the two "about" lines have no day
-  // in the file, so they stand until their month is over. Left out, as on Malee's strip: the dagpenge application day
-  // (8 weeks after the first leave day, which moves) and 5 Jan 2036.
-  const BABY_DATES = [
-    { until: '2026-12-08', when: 'by 8 Dec 2026', what: 'Employer must know about the 2 weeks. Already planned at work: only check it is written down and that the 2 weeks are the standard barsel weeks.' },
-    { until: '2027-01-04', when: '4 Jan 2027', what: 'Lek’s planned leave start, a day before the due date. If the baby comes early or late, ask work whether the plan bends.' },
-    { until: '2027-01-05', when: '5 Jan 2027', what: 'Due date, a Tuesday.' },
-    { until: '2027-03-16', when: '16 Mar 2027', what: 'The 2 weeks must be used by this date (the first 10 weeks).' },
-    { until: '2027-05-31', when: 'about May 2027', what: 'Notice for the second leave, about 8 weeks before it starts. The exact date once Lek knows the start.' },
-    { until: '2027-07-31', when: 'about July 2027', what: 'Second leave, when Patrick is about 6 months and his mum starts work. It needs the weeks left over and an agreement with work.' },
-    { until: '2028-01-05', when: '5 Jan 2028', what: 'All 9 earmarked weeks used (the child turns 1).' },
-  ];
+  // Private (Lek, 2026-11-28): the dates and the child's name are not on the public site. They live in
+  // Baby/barsel/barsel_timeline.md and Lek's own calendar. The list stays empty, so the date line hides and
+  // home falls back to the board.
+  const BABY_DATES = [];
   function nextDate(d) { const t = localDay(d); for (const x of BABY_DATES) if (x.until >= t) return x; return null; }
   // The one thing on top of home: tonight's line of the board when something is written for tonight, otherwise the
   // next date. Before 06:00 "tonight" is still the night that began yesterday evening. Only the grid's rows are read;

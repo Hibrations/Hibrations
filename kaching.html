@@ -83,7 +83,7 @@
 
     <section class="ts-card">
       <div class="ts-eyebrow">from your contract or agreement</div>
-      <label class="kc-f"><b>Leave 1 · the 2 weeks from 4 Jan</b>
+      <label class="kc-f"><b>Leave 1 · the 2 weeks</b>
         <select class="kc-sel" id="kc-e1" data-k="e1">
           <option value="">not said yet</option><option value="full">employer pays full salary</option><option value="none">no employer pay (state dagpenge)</option><option value="part">part pay</option>
         </select></label>
@@ -103,11 +103,11 @@
       <div class="ts-eyebrow">the rules beside it</div>
       <div class="kc-rows">
         <div class="kc-row"><span>State barsel-dagpenge cap, a week, before tax<small>2026 rate, a placeholder until borger.dk publishes 2027</small></span><span class="kc-cell" id="kc-C"></span></div>
-        <div class="kc-row"><span>The 2 weeks are used by</span><span class="kc-cell">16 Mar 2027</span></div>
-        <div class="kc-row"><span>The 9 earmarked weeks are used by</span><span class="kc-cell">5 Jan 2028</span></div>
+        <div class="kc-row"><span>The 2 weeks are used by</span><span class="kc-cell">within 10 weeks of the birth</span></div>
+        <div class="kc-row"><span>The 9 earmarked weeks are used by</span><span class="kc-cell">by the first birthday</span></div>
       </div>
       <span class="kc-tag">Malee's check, 13 Nov 2026</span><span class="kc-tag">dates: barsel_timeline.md</span>
-      <p class="kc-note">Rules, not your numbers. Your leave falls in 2027, so the true cap may differ. The dates move if the baby comes early or late.</p>
+      <p class="kc-note">Rules, not your numbers. The true cap for your leave may differ. The dates move if the baby comes early or late.</p>
     </section>
 
     <section class="ts-card">
@@ -198,7 +198,7 @@
     steps.appendChild(row('Gap a week, leave 2', null, c.G2, c.G2 === 0 ? 'no gap' : null));
 
     var strip = $('kc-strip'); strip.textContent = '';
-    strip.appendChild(row('Leave 1 · from 4 Jan', '2 weeks', c.gap1, c.gap1 === 0 ? 'no gap' : null));
+    strip.appendChild(row('Leave 1', '2 weeks', c.gap1, c.gap1 === 0 ? 'no gap' : null));
     strip.appendChild(row('Leave 2 · July, paid', c.P == null ? 'weeks: blank' : c.P + ' weeks', c.gap2, c.gap2 === 0 ? 'no gap' : null));
     var ur = el('div', 'kc-row'), us = el('span', '', 'Leave 2 · July, unpaid weeks'); us.appendChild(el('small', '', 'only if you choose some'));
     ur.appendChild(us); ur.appendChild(mini('U', 'wk', 'Unpaid weeks in the July leave')); ur.appendChild(cell(c.gapU)); strip.appendChild(ur);
