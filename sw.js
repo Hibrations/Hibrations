@@ -6,7 +6,7 @@
 // It never touches localStorage or IndexedDB — Lek's history lives there.
 //
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = '2026-11-28.1';
+const VERSION = '2026-11-29.1';
 const CACHE = 'halohorns-' + VERSION;
 
 const SHELL = [
@@ -28,6 +28,8 @@ const SHELL = [
   './tarot.html', './astrology.html', './kaching.html',
   // 2026-11-20: Pulse, the kegel, breath and tone timers, in the frame
   './pulse/', './pulse/index.html', './pulse/manifest.json', './pulse/icon.svg',
+  // 2026-11-29: Nagavar, the realm past the gate in the clearing
+  './nagavar/', './nagavar/index.html',
   // step 8: the Baby page, and the leave-sums arithmetic Kaching and Baby share
   './baby.html', './leave_sums.js',
   // step 12: search, fetched on first use, and the names it looks through

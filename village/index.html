@@ -2439,6 +2439,34 @@ function climbDown(back = true) {
   });
 }
 
+// ══════════════════════════════════════════ the gate: a way out of the clearing, to Nagavar ══════════════════════════════════════════
+// Two standing stones on the west edge, across the clearing from the lookout. Lek walks to its foot and through.
+// The realm is its own page (../nagavar/), opened in the frame the temples open in, so back lands him at the gate.
+const GATE = { x: 230, y: 610, c: '#7fd8e8' };
+GATE.foot = { x: GATE.x, y: GATE.y + 18 };
+function drawGate(c, t, n) {
+  c.save(); c.translate(GATE.x, GATE.y);
+  shadowE(c, 4, 3, 56, 11);
+  // the veil between the stones: still water stood on end
+  const vg = c.createLinearGradient(0, -78, 0, 0); vg.addColorStop(0, 'rgba(143,123,255,.62)'); vg.addColorStop(.55, 'rgba(95,211,198,.5)'); vg.addColorStop(1, 'rgba(127,216,232,.22)');
+  c.fillStyle = '#0b1226'; c.fillRect(-22, -78, 44, 78); c.fillStyle = vg; c.fillRect(-22, -78, 44, 78);
+  c.strokeStyle = 'rgba(236,246,255,.3)'; c.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { const y = -70 + i * 15 + Math.sin(t * .9 + i * 1.7) * 3; c.beginPath(); c.moveTo(-20, y); c.quadraticCurveTo(0, y + Math.sin(t * 1.3 + i) * 5, 20, y); c.stroke(); }
+  // heath granite, the lookout's stone: two uprights and a lintel
+  box(c, -36, -80, 15, 82, '#6c7079', .35); box(c, 21, -80, 15, 82, '#5c6069', .35);
+  box(c, -44, -94, 88, 15, '#7c8088', .3);
+  c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 1.2;
+  for (const [x0, y0, x1, y1] of [[-36, -52, -22, -55], [-35, -24, -23, -22], [22, -60, 35, -57], [22, -30, 34, -33], [-30, -86, 6, -88]]) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+  for (const [x, y, r, col] of [[-40, -1, 8, '#356a48'], [38, 0, 7, '#6e4a62'], [-30, -94, 6, '#356a48']]) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, r, r * .45, 0, 0, 7); c.fill(); }
+  // a gold naga over the lintel, a head at each end
+  c.strokeStyle = '#d9b04f'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-46, -92); c.bezierCurveTo(-24, -110, 24, -84, 46, -100); c.stroke();
+  serpentHead(c, -47, -93, -1, .9, '#d9b04f'); serpentHead(c, 47, -101, 1, .9, '#d9b04f');
+  sign(c, 0, 14, 'NAGAVAR', 'ประตู', GATE.c, 6);
+  c.restore();
+}
+function hitGate(x, y) { return x > GATE.x - 50 && x < GATE.x + 50 && y > GATE.y - 112 && y < GATE.y + 24; }
+function passGate() { if (busy || !$('temple').hidden) return; lek.path = null; lek.onArrive = null; lek.dir = 1; pressed = { id: 'gate', t: T }; openTemple(P('nagavar/index.html'), 'Nagavar'); }
+
 // ══════════════════════════════════════════ walking: maps and pathfinding (v1's grid A*) ══════════════════════════════════════════
 // Step 4 (05_movement.md §1): the walk grid is the one truth, for everyone. The engine works out a default
 // from each scene's shapes; the PC's content/maps/<scene>.json overrides it, and a map painted on the phone
@@ -2456,6 +2484,7 @@ function walkWorld(x, y) {
     const [px, py] = POST[h.kind]; if (Math.hypot(x - h.x - px, (y - h.y - py) * 2) < 9) return false;
   }
   if (x > CLIFF.x - 86 && x < CLIFF.x + 98 && y > CLIFF.y - 60 && y < CLIFF.y + 6) return false;
+  if (x > GATE.x - 44 && x < GATE.x + 44 && y > GATE.y - 30 && y < GATE.y + 4) return false;
   for (const a of Object.values(YARD)) if (a.foot && x > a.foot[0] && x < a.foot[2] && y > a.foot[1] && y < a.foot[3]) return false;
   return true;
 }
@@ -3150,7 +3179,7 @@ function hitObject(sx, sy) {
   return best;
 }
 function hover(sx, sy) {
-  if (scene === 'world') { const wx = sx / cam.z + cam.x, wy = sy / cam.z + cam.y; cv.style.cursor = hitPerson(wx, wy, 1) || hitHouse(wx, wy) ? 'pointer' : 'grab'; }
+  if (scene === 'world') { const wx = sx / cam.z + cam.x, wy = sy / cam.z + cam.y; cv.style.cursor = hitPerson(wx, wy, 1) || hitHouse(wx, wy) || hitGate(wx, wy) ? 'pointer' : 'grab'; }
   else cv.style.cursor = hitObject(sx, sy) ? 'pointer' : 'default';
 }
 let pressed = null; // { id, t } a brief glow on what was tapped
@@ -3164,6 +3193,10 @@ function tap(sx, sy) {
     const who = hitPerson(wx, wy, 1);
     if (!who && hitCliff(wx, wy)) {
       if (Math.hypot(lek.x - CLIFF.foot.x, lek.y - CLIFF.foot.y) < 30 || !goTo(CLIFF.foot.x, CLIFF.foot.y, climb)) climb();
+      return;
+    }
+    if (!who && hitGate(wx, wy)) {
+      if (Math.hypot(lek.x - GATE.foot.x, lek.y - GATE.foot.y) < 30 || !goTo(GATE.foot.x, GATE.foot.y, passGate)) passGate();
       return;
     }
     if (who) { meetPerson(who); return; }
@@ -3211,6 +3244,7 @@ function useNearest() {
     if (lookout) { climbDown(); return; }
     for (const h of [...HOUSES, HUB]) if (Math.hypot(lek.x - h.door.x, lek.y - h.door.y) < 34) { enter(h); return; }
     if (Math.hypot(lek.x - CLIFF.foot.x, lek.y - CLIFF.foot.y) < 34) climb();
+    else if (Math.hypot(lek.x - GATE.foot.x, lek.y - GATE.foot.y) < 34) passGate();
     return;
   }
   if (lek.y > RH - 40) { leaveRoom(); return; }
@@ -3258,7 +3292,7 @@ function leaveRoom() { if (history.state && history.state.room) history.back(); 
 function openTemple(src, title) {
   history.pushState({ room: scene, layer: 'temple' }, '');
   $('templeTitle').textContent = title;
-  $('templeBack').textContent = '← ' + roomTitle(scene).split(' · ')[0].replace(/^The /, 'the ');
+  $('templeBack').textContent = '← ' + (scene === 'world' ? 'the clearing' : roomTitle(scene).split(' · ')[0].replace(/^The /, 'the '));
   // A fresh iframe each time, removed on close: that drops its own history entries with it, so the
   // phone's back button and ours always land on the room, however far the temple navigated inside.
   closeTempleLayer();
@@ -4123,6 +4157,7 @@ function renderWorld(c, n, dusk) {
   things.push({ y: HUB.y, d: () => { c.save(); c.translate(HUB.x, HUB.y); const got = drawSprite(c, 'longhouse', n); c.restore(); if (!got) drawLonghouse(c, T, n > .25); } });
   things.push({ y: HUB.y + 1, d: () => drawRing(c, n, T) });
   things.push({ y: CLIFF.y, d: () => { c.save(); c.translate(CLIFF.x, CLIFF.y); const got = drawSprite(c, 'cliff', n); c.restore(); if (!got) drawCliff(c, T); } });
+  things.push({ y: GATE.y, d: () => drawGate(c, T, n) });
   const py = (p) => (lookout ? CLIFF.y + 1 + (p === lek ? .1 : 0) : p.y);
   things.push({ y: py(lek), d: () => drawPersonAt(c, 'lek', lek, 1, T) }, { y: py(ale), d: () => drawPersonAt(c, 'a', ale, 1, T) });
   things.sort((a, b) => a.y - b.y).forEach((o) => o.d());
@@ -4146,20 +4181,22 @@ function renderWorld(c, n, dusk) {
   const es = HOUSES[3]; for (let i = 0; i < 6; i++) { const a = T * .5 + i, tw = .5 + .5 * Math.sin(T * 3 + i * 2); glow(c, es.x + Math.cos(a) * 70, es.y - 140 + Math.sin(a * .8) * 30, 6, '#d8cfff', .5 * tw * L); }
   const ho = HOUSES[7]; glow(c, ho.x - 200, ho.y - 8, 10, '#ff6a7a', .3 * L); glow(c, ho.x - 146, ho.y - 20, 22, '#ffcf7a', .35 * L);
   for (const h of HOUSES) { const [px, py] = POST[h.kind]; glow(c, h.x + px, h.y + py - 42, 14, '#ffcf7a', .25 * L); }
+  glow(c, GATE.x, GATE.y - 40, 62, GATE.c, .1 + .22 * L + .04 * Math.sin(T * 1.1));
+  if (pressed && pressed.id === 'gate' && T - pressed.t < .5) glow(c, GATE.x, GATE.y - 40, 120, GATE.c, .4 * (1 - (T - pressed.t) / .5));
   // a lantern over a house whose finished work Lek hasn't seen yet
   for (const h of HOUSES) if (doneHouses.has(h.id)) { const [x, y] = lanternSpot(h, T); glow(c, x + 5, y, 30, '#ffcf7a', .55 * Math.max(L, .5)); }
   { const [lx, ly] = lanternAt(1); glow(c, lx, ly, 46, '#ffcf7a', .1 + .32 * n); }
   drawMarker(c, 1);
   c.globalCompositeOperation = 'source-over'; drawWords(c, 1); drawReach(c, 1); c.globalCompositeOperation = 'lighter';
   for (const f of fireflies) { const a = (.15 + .85 * n) * (.4 + .6 * Math.max(0, Math.sin(T * 2 + f.p))); glow(c, f.x, f.y, 7, '#e8f59a', .6 * a); }
-  if (pressed && pressed.id && T - pressed.t < .5) { const h = pressed.id === 'hub' ? HUB : HOUSES.find((x) => x.id === pressed.id); glow(c, h.x, h.y - 60, 130, h.c, .35 * (1 - (T - pressed.t) / .5)); }
+  if (pressed && pressed.id && pressed.id !== 'gate' && T - pressed.t < .5) { const h = pressed.id === 'hub' ? HUB : HOUSES.find((x) => x.id === pressed.id); glow(c, h.x, h.y - 60, 130, h.c, .35 * (1 - (T - pressed.t) / .5)); }
   c.globalCompositeOperation = 'source-over';
   if (showMap()) drawMapOverlay(c, gridFor('world'), vx0, vy0, vx1, vy1);
   if (picturing) return;
   // labels in screen space, so they stay readable at any zoom
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.textAlign = 'center';
-  for (const h of [...HOUSES, HUB, { name: 'The lookout', x: CLIFF.x, y: CLIFF.y + 2, c: '#9aa0aa' }]) {
+  for (const h of [...HOUSES, HUB, { name: 'The lookout', x: CLIFF.x, y: CLIFF.y + 2, c: '#9aa0aa' }, { name: 'The gate', x: GATE.x, y: GATE.y + 2, c: GATE.c }]) {
     const sx = (h.x - cam.x) * cam.z, sy = ((h === HUB ? HUB.y + 30 : h.y + 34) - cam.y) * cam.z;
     if (sx < -60 || sx > vw + 60 || sy < -20 || sy > vh + 20) continue;
     c.font = '600 15px "Cormorant Garamond", Georgia, serif';

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060a1c">
+<title>Nagavar</title>
+<link rel="icon" href="../village/icon.svg" type="image/svg+xml">
+<link href="../fonts/fonts.css" rel="stylesheet">
+<style>
+:root { --night: #060a1c; --glass: rgba(12, 18, 40, .82); --line: rgba(236, 230, 218, .14); --ink: #ece6da; --ink-dim: #a7a3b8; --sea: #7fd8e8; --gold: #f2c46d;
+  --serif: 'Cormorant Garamond', Georgia, serif; --sans: 'Inter', system-ui, sans-serif; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font: 300 15px/1.5 var(--sans); overscroll-behavior: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+#hud { position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 16px 0; pointer-events: none; z-index: 2; }
+#hud > * { pointer-events: auto; }
+.chip { background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#brand { font: 600 19px/1 var(--serif); letter-spacing: .02em; }
+#home { font-size: 14px; color: var(--gold); min-height: 36px; }
+#home:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+#say { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translate(-50%, 8px); width: max-content; max-width: calc(100vw - 32px); background: rgba(16, 22, 48, .95); border: 1px solid var(--line); border-left: 3px solid var(--sea); border-radius: 12px; padding: 10px 14px; font: italic 500 17px/1.35 var(--serif); opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; z-index: 3; }
+#say.on { opacity: 1; transform: translate(-50%, 0); }
+#say small { display: block; font: 500 10.5px/1.4 var(--sans); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: var(--sea); }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The sea of Nagavar. One isle, with the gate back to the clearing."></canvas>
+<div id="hud">
+  <div class="chip" id="brand">Nagavar</div>
+  <button class="chip" id="home" hidden>← Lysningen</button>
+</div>
+<div id="say" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+// Nagavar · the realm past the gate in the clearing (village/index.html, GATE).
+//
+// One page, no stores: it reads nothing and writes nothing. For now it is open sea with one isle, the gate back.
+// A new island or kingdom is one row in PLACES:
+//   { id, name, x, y, r, c, line, href }   x, y in sea units (W × H) · r its radius · c its colour
+//                                           line: what the bar says on landing · href: a page it opens (optional)
+// The back contract is the temples': inside a frame it posts 'close-temple' to the page that holds it (the village);
+// opened on its own it goes to ../village/.
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const EMBEDDED = window.parent !== window;
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const W = 1600, H = 1100, HORIZON = 190;
+const PLACES = [
+  { id: 'gate', name: 'The gate', x: 800, y: 660, r: 92, c: '#7fd8e8', line: 'The gate back to the clearing.', back: true },
+];
+// fog banks where nothing is charted yet. They are weather, not places.
+const FOG = [{ x: 300, y: 430, r: 190 }, { x: 1290, y: 400, r: 210 }, { x: 420, y: 900, r: 170 }, { x: 1230, y: 880, r: 200 }];
+
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R0 = rng(20261129);
+const stars = Array.from({ length: 150 }, () => ({ x: R0() * W, y: R0() * (HORIZON - 16), r: R0() < .1 ? 1.6 : .6 + R0() * .8, p: R0() * 7 }));
+const waves = Array.from({ length: 150 }, () => ({ x: R0() * W, y: HORIZON + 24 + R0() * (H - HORIZON - 30), w: 10 + R0() * 22, p: R0() * 7 }));
+
+const cv = $('c'), ctx = cv.getContext('2d');
+let vw = 0, vh = 0, dpr = 1, T = 0;
+const cam = { x: 0, y: 0, z: 1 };
+const gate = PLACES[0];
+const ship = { x: gate.x + 4, y: gate.y + 78, tx: null, ty: null, dir: 1, then: null, wake: [] };
+const zMin = () => Math.max(vw / W, vh / H);
+function clampCam() { cam.z = clamp(cam.z, zMin(), Math.max(zMin() * 3, 2.2)); cam.x = clamp(cam.x, 0, W - vw / cam.z); cam.y = clamp(cam.y, 0, H - vh / cam.z); }
+function centreOn(x, y) { cam.x = x - vw / cam.z / 2; cam.y = y - vh / cam.z / 2; clampCam(); }
+function resize() {
+  const first = !vw, cx = cam.x + vw / cam.z / 2, cy = cam.y + vh / cam.z / 2;
+  dpr = Math.min(3, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+  if (first) { cam.z = zMin() * 1.15; centreOn(gate.x, gate.y - 10); } else { clampCam(); centreOn(cx, cy); }
+}
+let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(resize, 120); });
+
+let sayT;
+function say(text, title) { const el = $('say'); el.innerHTML = ''; if (title) { const s = document.createElement('small'); s.textContent = title; el.appendChild(s); } el.appendChild(document.createTextNode(text)); el.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove('on'), 4200); }
+
+function goBack() { if (EMBEDDED) parent.postMessage('close-temple', location.origin); else location.href = '../village/'; }
+function land(p) {
+  if (p.back) { goBack(); return; }
+  if (p.href) { location.href = p.href; return; }
+  say(p.line || 'Nothing is built here yet.', p.name);
+}
+const dock = (p) => ({ x: p.x + 4, y: p.y + p.r * .85 });
+const onLand = (x, y) => PLACES.find((p) => { const a = (x - p.x) / (p.r + 14), b = (y - p.y) / (p.r * .5 + 12); return a * a + b * b < 1; });
+function sailTo(x, y, then) { ship.tx = clamp(x, 30, W - 30); ship.ty = clamp(y, HORIZON + 40, H - 24); ship.then = then || null; if (STILL) { ship.x = ship.tx; ship.y = ship.ty; } }
+function tap(sx, sy) {
+  const x = sx / cam.z + cam.x, y = sy / cam.z + cam.y;
+  const p = PLACES.find((q) => Math.abs(x - q.x) < q.r + 10 && y > q.y - q.r * .5 - 120 && y < q.y + q.r * .5 + 12);
+  if (p) { const d = dock(p); if (Math.hypot(ship.x - d.x, ship.y - d.y) < 14) land(p); else sailTo(d.x, d.y, () => land(p)); return; }
+  if (y < HORIZON + 30) return;
+  const fog = FOG.find((f) => Math.hypot(x - f.x, (y - f.y) * 1.6) < f.r * .8);
+  sailTo(x, y, fog ? () => say('Fog, and open water under it. Nothing is charted here yet.', 'Uncharted') : null);
+}
+
+// ── input: drag to pan, pinch or wheel to zoom, tap to sail ──
+const pts = new Map(); let g = null;
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) g = { x0: e.clientX, y0: e.clientY, moved: false, d: 0 }; else if (g) { g.moved = true; g.d = pinch(); } });
+const pinch = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+cv.addEventListener('pointermove', (e) => {
+  const was = pts.get(e.pointerId); if (!was || !g) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 9) g.moved = true;
+  if (pts.size >= 2) { const d = pinch(), [a, b] = [...pts.values()]; if (g.d) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / g.d); g.d = d; }
+  else if (g.moved) { cam.x -= (e.clientX - was.x) / cam.z; cam.y -= (e.clientY - was.y) / cam.z; clampCam(); }
+});
+function endPointer(e) { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (!pts.size) { if (g && !g.moved && e.type === 'pointerup') tap(e.clientX, e.clientY); g = null; } else if (g) g.d = 0; }
+cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
+function zoomAt(sx, sy, k) { const wx = sx / cam.z + cam.x, wy = sy / cam.z + cam.y; cam.z *= k; clampCam(); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
+cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') goBack(); });
+$('home').hidden = EMBEDDED; $('brand').hidden = EMBEDDED; $('home').onclick = goBack; // inside the village's frame, its own bar is the way back
+
+// ── drawing ──
+function glow(c, x, y, r, col, a) { if (a <= .004) return; const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, col.replace('A', a)); q.addColorStop(1, col.replace('A', 0)); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
+function box(c, x, y, w, h, col, shade = .3) { c.fillStyle = col; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x + w * (1 - shade), y, w * shade, h); }
+function drawGate(c, t) {
+  const v = c.createLinearGradient(0, -78, 0, 0); v.addColorStop(0, 'rgba(242,196,109,.5)'); v.addColorStop(.55, 'rgba(120,170,90,.45)'); v.addColorStop(1, 'rgba(127,216,232,.22)');
+  c.fillStyle = '#0b1226'; c.fillRect(-22, -78, 44, 78); c.fillStyle = v; c.fillRect(-22, -78, 44, 78); // the clearing's light, seen from this side
+  c.strokeStyle = 'rgba(236,246,255,.3)'; c.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { const y = -70 + i * 15 + Math.sin(t * .9 + i * 1.7) * 3; c.beginPath(); c.moveTo(-20, y); c.quadraticCurveTo(0, y + Math.sin(t * 1.3 + i) * 5, 20, y); c.stroke(); }
+  box(c, -36, -80, 15, 82, '#6c7079', .35); box(c, 21, -80, 15, 82, '#5c6069', .35); box(c, -44, -94, 88, 15, '#7c8088', .3);
+  c.strokeStyle = '#d9b04f'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-46, -92); c.bezierCurveTo(-24, -110, 24, -84, 46, -100); c.stroke();
+  c.fillStyle = '#d9b04f'; for (const [x, y] of [[-47, -93], [47, -101]]) { c.beginPath(); c.ellipse(x, y, 3, 2.1, 0, 0, 7); c.fill(); }
+}
+function drawIsle(c, p, t) {
+  c.fillStyle = 'rgba(180,230,240,.16)'; c.beginPath(); c.ellipse(p.x, p.y + 6, p.r + 12 + Math.sin(t * .8) * 2, p.r * .5 + 9, 0, 0, 7); c.fill(); // surf
+  c.fillStyle = '#b9a67c'; c.beginPath(); c.ellipse(p.x, p.y + 4, p.r, p.r * .5, 0, 0, 7); c.fill();
+  c.fillStyle = '#3d5a3a'; c.beginPath(); c.ellipse(p.x, p.y - 2, p.r * .82, p.r * .38, 0, 0, 7); c.fill();
+  c.fillStyle = 'rgba(130,165,95,.3)'; c.beginPath(); c.ellipse(p.x - p.r * .15, p.y - 8, p.r * .5, p.r * .2, 0, 0, 7); c.fill();
+  if (p.back) { c.save(); c.translate(p.x, p.y - 2); c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(4, 3, 56, 11, 0, 0, 7); c.fill(); drawGate(c, t); c.restore(); }
+}
+function drawShip(c, t) {
+  const bob = STILL ? 0 : Math.sin(t * 1.7) * 1.4, d = ship.dir;
+  c.save(); c.translate(ship.x, ship.y + bob); c.scale(d, 1); c.rotate(STILL ? 0 : Math.sin(t * 1.2) * .03);
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 5, 26, 5, 0, 0, 7); c.fill();
+  c.fillStyle = '#6a4a2e'; c.beginPath(); c.moveTo(-26, -6); c.quadraticCurveTo(0, 12, 26, -6); c.lineTo(31, -17); c.lineTo(24, -9); c.lineTo(-22, -9); c.lineTo(-29, -15); c.closePath(); c.fill();
+  c.fillStyle = '#8a6a44'; c.fillRect(-22, -10, 46, 2);
+  c.fillStyle = '#d9b04f'; c.beginPath(); c.ellipse(32, -18, 3, 2.1, 0, 0, 7); c.fill(); // the naga at the prow
+  c.fillStyle = '#4a3626'; c.fillRect(-1, -44, 2.4, 36);
+  const s = STILL ? 0 : Math.sin(t * 2.1) * 1.5;
+  for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#d9465a' : '#f2c46d'; c.beginPath(); c.moveTo(-15 + i * 7.5, -42); c.quadraticCurveTo(-13 + i * 7.5 + s, -29, -15 + i * 7.5, -16); c.lineTo(-7.5 + i * 7.5, -16); c.quadraticCurveTo(-5.5 + i * 7.5 + s, -29, -7.5 + i * 7.5, -42); c.closePath(); c.fill(); }
+  c.restore();
+}
+function render(c) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#060a1c'; c.fillRect(0, 0, cv.width, cv.height);
+  const s = dpr * cam.z; c.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
+  const x0 = cam.x, y0 = cam.y, x1 = cam.x + vw / cam.z, y1 = cam.y + vh / cam.z;
+  // the sky, and one long band of light in it
+  const sky = c.createLinearGradient(0, 0, 0, HORIZON + 10); sky.addColorStop(0, '#080a22'); sky.addColorStop(1, '#2a2f6a');
+  c.fillStyle = sky; c.fillRect(x0, 0, x1 - x0, HORIZON + 10);
+  for (const st of stars) { if (st.x < x0 || st.x > x1) continue; c.fillStyle = `rgba(255,248,230,${.35 + .45 * (STILL ? .6 : .5 + .5 * Math.sin(T * 1.4 + st.p))})`; c.fillRect(st.x, st.y, st.r, st.r); }
+  c.globalCompositeOperation = 'lighter';
+  c.beginPath(); c.moveTo(x0, 150);
+  for (let x = x0; x <= x1 + 20; x += 20) c.lineTo(x, 132 + Math.sin(x * .004 + T * .18) * 22);
+  for (let x = x1 + 20; x >= x0; x -= 20) c.lineTo(x, 62 + Math.sin(x * .006 + T * .22) * 30);
+  c.closePath(); const au = c.createLinearGradient(0, 40, 0, 160); au.addColorStop(0, 'rgba(143,123,255,0)'); au.addColorStop(.7, 'rgba(95,211,198,.22)'); au.addColorStop(1, 'rgba(95,211,198,0)'); c.fillStyle = au; c.fill();
+  c.globalCompositeOperation = 'source-over';
+  // the sea
+  const sea = c.createLinearGradient(0, HORIZON, 0, H); sea.addColorStop(0, '#2b3a78'); sea.addColorStop(.25, '#17305c'); sea.addColorStop(1, '#0a1838');
+  c.fillStyle = sea; c.fillRect(x0, HORIZON, x1 - x0, H - HORIZON);
+  c.strokeStyle = 'rgba(200,225,245,.2)'; c.lineWidth = 1.2; c.lineCap = 'round';
+  for (const w of waves) { if (w.x < x0 - 40 || w.x > x1 + 40 || w.y < y0 - 10 || w.y > y1 + 10) continue; const dx = STILL ? 0 : Math.sin(T * .6 + w.p) * 6, k = (w.y - HORIZON) / (H - HORIZON); c.globalAlpha = .35 + .65 * (STILL ? .6 : .5 + .5 * Math.sin(T * .9 + w.p)); c.beginPath(); c.moveTo(w.x + dx - w.w * k, w.y); c.quadraticCurveTo(w.x + dx, w.y - 3 * k - 1, w.x + dx + w.w * k, w.y); c.stroke(); }
+  c.globalAlpha = 1;
+  // wake, then everything that stands on the water, nearest last
+  for (const k of ship.wake) { c.strokeStyle = `rgba(220,240,250,${.3 * (1 - k.a)})`; c.beginPath(); c.ellipse(k.x, k.y + 4, 6 + k.a * 16, 2 + k.a * 5, 0, 0, 7); c.stroke(); }
+  const things = PLACES.map((p) => ({ y: p.y, d: () => drawIsle(c, p, T) }));
+  things.push({ y: ship.y, d: () => drawShip(c, T) });
+  things.sort((a, b) => a.y - b.y).forEach((o) => o.d());
+  // light on the gate, fog over what is not charted
+  c.globalCompositeOperation = 'lighter';
+  glow(c, gate.x, gate.y - 44, 80, 'rgba(242,196,109,A)', .26 + (STILL ? 0 : .05 * Math.sin(T * 1.1)));
+  c.globalCompositeOperation = 'source-over';
+  for (const f of FOG) { const dx = STILL ? 0 : Math.sin(T * .12 + f.x) * 24; for (const [ox, oy, k] of [[0, 0, 1], [-f.r * .5, 12, .7], [f.r * .45, -8, .75]]) { c.save(); c.translate(f.x + dx + ox, f.y + oy); c.scale(1, .55); glow(c, 0, 0, f.r * k, 'rgba(200,214,236,A)', .32); c.restore(); } }
+  // names, in screen space
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.textAlign = 'center'; c.font = '600 15px "Cormorant Garamond", Georgia, serif';
+  for (const p of PLACES) { const sx = (p.x - cam.x) * cam.z, sy = (p.y + p.r * .5 + 30 - cam.y) * cam.z; c.fillStyle = 'rgba(5,6,16,.6)'; c.fillText(p.name, sx + 1, sy + 1); c.fillStyle = '#f3ecdf'; c.fillText(p.name, sx, sy); c.fillStyle = p.c; c.fillRect(sx - 8, sy + 5, 16, 1.5); }
+  const vg = c.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * .45, vw / 2, vh / 2, Math.max(vw, vh) * .78); vg.addColorStop(0, 'rgba(5,6,16,0)'); vg.addColorStop(1, 'rgba(5,6,16,.5)'); c.fillStyle = vg; c.fillRect(0, 0, vw, vh);
+}
+function update(dt) {
+  if (ship.tx !== null) {
+    const dx = ship.tx - ship.x, dy = ship.ty - ship.y, d = Math.hypot(dx, dy), step = 150 * dt;
+    if (Math.abs(dx) > 2) ship.dir = dx > 0 ? 1 : -1;
+    if (d <= step) {
+      ship.x = ship.tx; ship.y = ship.ty; ship.tx = ship.ty = null; const then = ship.then; ship.then = null; if (then) then();
+    } else {
+      let nx = ship.x + dx / d * step, ny = ship.y + dy / d * step;
+      const p = onLand(nx, ny); if (p) { const side = ship.x < p.x ? -1 : 1; nx = ship.x + side * step * .9; ny = ship.y + step * .5; } // round the isle, on the near side
+      ship.x = nx; ship.y = ny;
+      if (!ship.wake.length || Math.hypot(ship.wake[0].x - nx, ship.wake[0].y - ny) > 16) ship.wake.unshift({ x: nx, y: ny, a: 0 });
+      const sx = (ship.x - cam.x) * cam.z, sy = (ship.y - cam.y) * cam.z; // keep her on screen
+      if (sx < 60 || sx > vw - 60 || sy < 90 || sy > vh - 90) { cam.x += (ship.x - vw / cam.z / 2 - cam.x) * Math.min(1, dt * 2); cam.y += (ship.y - vh / cam.z / 2 - cam.y) * Math.min(1, dt * 2); clampCam(); }
+    }
+  }
+  for (const k of ship.wake) k.a += dt * .6;
+  while (ship.wake.length && ship.wake[ship.wake.length - 1].a >= 1) ship.wake.pop();
+}
+let last = 0;
+function loop(ms) { const dt = Math.min(.05, (ms - last) / 1000 || 0); last = ms; T += dt; if (!document.hidden) { update(dt); render(ctx); } requestAnimationFrame(loop); }
+resize();
+requestAnimationFrame(loop);
+setTimeout(() => say('Open sea, and fog where nothing is charted yet. Tap the water to sail. The gate leads back.', 'Nagavar'), 500);
+</script>
+</body>
+</html>
