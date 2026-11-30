@@ -20,10 +20,12 @@
 // Stores. Shared with the village, never reshaped: village_outbox_v1 (its own items are added, and removed once the PC
 // has them), village_drafts_v1, village_read_v1, IndexedDB lysningen/threads. Read only: village_v1 (the pairing, the
 // names, briefs and cards), village_cursor_v1 (where to start), link_<app>_v1 (the temples' shelves). Its own:
-//   portal_dir_v1      { v:1, cursor, pending:[outbox items not yet acked], asked:[{id,at}], council:{ pick, asked, meet }, briefs:[…] }
+//   portal_dir_v1      { v:1, cursor, pending:[outbox items not yet acked], asked:[{id,at}], council:{ pick, asked, meet }, briefs:[…],
+//                        cards:{ <id>: the bridge's card, plus mine/otherDevice (2026-11-30, the Nagavar block) }, chronicle:[{ id, at, text }] }
 //   portal_advice_v1   { v:1, by:{ <director>: { at, state, cards:[{ id, offer, min, full, mark, known, source, ref }], plan } },
 //                        answers:{ <card id>: 'yes'|'later' }, shelf:{ <director>: [card] }, doors:{ <practice id>: [{ dir, line }] }, caps:{ left, at } }
 //   portal_settings_v1 { v:1, stateLines: true }
+//   portal_content_v1  { hash, at, data:{ villagers, skills, characters } }  the PC's content, slim (2026-11-30)
 (function () {
   'use strict';
   if (window.TempleDirector) return;
@@ -44,10 +46,10 @@
 
   // ── who is who ──
   const DIRS = TS.DIRECTORS;                                             // a, garr, hekka, rak, thorn, nokka, ngoen, paa, malee
-  const ORDER = ['a', 'thorn', 'hekka', 'rak', 'garr', 'nokka', 'ngoen', 'paa', 'malee'];
+  const ORDER = ['a', 'thorn', 'hekka', 'rak', 'garr', 'nokka', 'ngoen', 'paa', 'malee', 'kham'];
   const HOUSE_APPS = { esoteric: ['breath', 'inner', 'healing', 'observatory'], hobby: ['strings'], hibrations: ['hibrations'], kaching: ['kaching'], cupidity: ['beast', 'magnetic'] };
   const HOUSE_WORD = { fitness: 'the house of the body', esoteric: 'the house of the sky and the current', cupidity: 'the house of the horns', halohorns: 'the house of the temple app',
-    hibrations: 'the house of the page', kaching: 'the house of the ledger', hobby: 'the house of play', baby: 'the house of what is coming' };
+    hibrations: 'the house of the page', kaching: 'the house of the ledger', hobby: 'the house of play', baby: 'the house of what is coming', hub: 'the hub, the workshop' };
   const isDir = (id) => Object.prototype.hasOwnProperty.call(DIRS, id);
   const whoOf = (id) => (id === 'a' ? 'a' : DIRS[id].house + '.d');     // the village's name for their thread
   const idOfWho = (who) => (who === 'a' ? 'a' : ORDER.find((k) => DIRS[k].house && DIRS[k].house + '.d' === who) || null);
@@ -64,7 +66,7 @@
   // ── its own stores, read fresh every time (another page may have written) ──
   function dstate() {
     const s = obj(read(K.dir, null));
-    return { v: 1, cursor: Number.isFinite(s.cursor) ? s.cursor : null, pending: arr(s.pending), asked: arr(s.asked), council: obj(s.council), briefs: arr(s.briefs) };
+    return { v: 1, cursor: Number.isFinite(s.cursor) ? s.cursor : null, pending: arr(s.pending), asked: arr(s.asked), council: obj(s.council), briefs: arr(s.briefs), cards: obj(s.cards), chronicle: arr(s.chronicle) };
   }
   const saveD = (s) => write(K.dir, s);
   function advice() {
@@ -93,6 +95,15 @@
     return saveA(a);
   }
 
+  // The PC's content (2026-11-30). Only the village kept it, so the Portal alone never had Lek's sheet, the powers or
+  // the Nagavar map. Now it keeps its own slim copy in portal_content_v1: the names, the skills (with "nagavar") and the
+  // characters, not the walk maps. The newest of the two copies by what the bridge last sent is the one used.
+  const CONTENT_KEY = 'portal_content_v1';
+  function ownContent() { const o = obj(read(CONTENT_KEY, null)); return o.hash && o.data ? o : village().content || null; }
+  function keepContent(c) {
+    c = obj(c); if (!c.hash || !c.data) return;
+    const d = obj(c.data); write(CONTENT_KEY, { hash: c.hash, at: new Date().toISOString(), data: { villagers: d.villagers, skills: d.skills, characters: d.characters } });
+  }
   // ── the road to the PC: the village's own /sync, with this file's own cursor so the village misses nothing ──
   let syncing = false, lastOk = null, lastErr = '';
   const isAway = () => !bridge() || !navigator.onLine || lastOk === false;
@@ -108,10 +119,41 @@
     return { id: str(m.id, 60), at: str(m.at, 40), state: str(m.state, 20), kind: str(m.kind, 20),
       rows: arr(m.rows).slice(-60).map((r) => ({ id: str(obj(r).id, 60), who: str(r.who, 40), name: str(r.name, 40), text: typeof r.text === 'string' ? r.text.slice(0, 6000) : '', pending: !!r.pending, queued: !!r.queued, error: !!r.error, ref: r.ref || null })) };
   }
+  // answered cards beyond the newest twelve go, so the phone's storage does not fill up (as the village's trimCardDetails)
+  function trimCards(s) {
+    const past = Object.values(s.cards).filter((k) => k && k.state !== 'open').sort((a, b) => (String(a.answered || a.at) < String(b.answered || b.at) ? 1 : -1));
+    for (const k of past.slice(12)) delete s.cards[k.id];
+  }
+  // every card the phone knows: the village's (village_v1, read only) and this file's own, the newer state winning
+  function cards() {
+    const out = {}, vj = obj(village().jobs), vc = obj(vj.cards), mine = dstate().cards;
+    for (const id of Object.keys(vc)) if (vc[id] && vc[id].id) out[id] = vc[id];
+    for (const id of Object.keys(mine)) { const a = out[id], b = mine[id]; if (!a || (a.state === 'open' && b.state !== 'open') || (b.state !== 'open' && String(b.answered || '') >= String(a.answered || ''))) out[id] = b; }
+    return out;
+  }
+  function chronicle() {
+    const seen = new Set(), out = [];
+    for (const c of arr(obj(village().jobs).chronicle).concat(dstate().chronicle)) if (c && c.id && !seen.has(c.id)) { seen.add(c.id); out.push(c); }
+    return out.sort((a, b) => (String(a.at) < String(b.at) ? -1 : 1));
+  }
+  // a yes or a no, the village's own way: an 'answer' to A through the outbox (village/index.html wireScroll). Marked
+  // here at once; the card the PC sends back says whether it counted.
+  function answer(id, choice) {
+    const k = cards()[id]; if (!k || k.state !== 'open' || ['yes', 'no'].indexOf(choice) < 0) return false;
+    const at = new Date().toISOString();
+    queue([{ id: uuid(), kind: 'answer', to: 'A', text: JSON.stringify({ ref: id, choice: choice }), at: at }]);
+    const s = dstate(); s.cards[id] = Object.assign({}, k, { state: choice, answered: at, mine: { choice: choice, at: at } }); saveD(s);
+    sync(); return true;
+  }
   async function take(e) {
     if (!e || typeof e.id !== 'string') return;
     if (e.kind === 'meeting') { if (e.data) { const s = dstate(); s.council.meet = slimMeet(e.data); saveD(s); } return; }
     if (e.kind === 'brief') { const d = obj(e.data); if (d.id && typeof d.text === 'string') { const s = dstate(); s.briefs = s.briefs.filter((b) => b.id !== d.id).concat({ id: d.id, kind: d.kind, day: d.day, at: d.at, text: d.text }).slice(-6); saveD(s); } return; }
+    // 2026-11-30, the Nagavar block on home: the letters waiting for his yes and the Chronicle, as the village keeps them.
+    // The C2 conflict rule, as village/index.html applyJob: the bridge keeps a card's first answer; if this phone answered
+    // it differently, the card says so.
+    if (e.kind === 'card') { const d = obj(e.data); if (typeof d.id === 'string' && d.id) { const s = dstate(), was = obj(s.cards[d.id]); if (was.mine) { d.mine = was.mine; d.otherDevice = d.state !== 'open' && d.state !== was.mine.choice; } s.cards[d.id] = d; trimCards(s); saveD(s); } return; }
+    if (e.kind === 'chronicle') { const d = obj(e.data); if (typeof d.id === 'string' && typeof d.text === 'string') { const s = dstate(); if (!s.chronicle.some((c) => c.id === d.id)) { s.chronicle = s.chronicle.concat({ id: d.id, at: d.at, text: d.text.slice(0, 600) }).slice(-60); saveD(s); } } return; }
     if (typeof e.who !== 'string' || !e.who) return;
     if (e.kind === 'said') { await Talk.addRow(e.who, { id: e.id, at: e.at, me: true, text: e.text }); return; }
     if (e.kind === 'thread') { await Talk.addThread(e.who, e); return; }
@@ -142,7 +184,7 @@
     syncing = true;
     const d = dstate(), vc = obj(read(K.cursor, null));
     const after = d.cursor != null ? d.cursor : (Number.isFinite(vc.seq) ? vc.seq : 0);   // the first time, from where the village has read to
-    const content = village().content, head = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + br.token };
+    const content = ownContent(), head = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + br.token };
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 10000);
     try {
       const res = await fetch(br.url + '/sync', { method: 'POST', signal: ctrl.signal, headers: head, body: JSON.stringify({ outbox: d.pending, after: after, contentHash: content ? content.hash : null }) });
@@ -154,6 +196,7 @@
         const ob = read(K.outbox, null); if (Array.isArray(ob)) write(K.outbox, ob.filter((m) => !(m && acked.has(m.id))));
       }
       for (const e of arr(data.events)) await take(e);
+      keepContent(data.content);
       const s = dstate(); s.cursor = Math.max(after, Number.isFinite(data.cursor) ? data.cursor : 0); s.asked = s.asked.filter((x) => Date.now() - Date.parse(x.at) < 30 * 60000); saveD(s);
       lastOk = true; lastErr = '';
       if (data.portal) {
@@ -688,7 +731,7 @@
     if (refreshing) return; refreshing = true;
     try {
       if (adviceChanged) { adviceChanged = false; try { window.dispatchEvent(new CustomEvent('temple-plan')); } catch (e) {} }
-      paintStateLine(); fillHome();
+      paintStateLine(); fillHome(); if (onHome() && window.NagavarHome) window.NagavarHome.fill();
       if (cur && ui) {
         paintHead();
         if (cur.mode === 'council') paintCouncil();
@@ -697,7 +740,7 @@
     } finally { refreshing = false; }
   }
 
-  const api = window.TempleDirector = { open, close, ask, lenses, council, brief, send, sync, fillHome, refresh, pickUp, letGo, storeBlock: (d, p, at) => { const r = storeBlock(d, p, at); refresh(); return r; }, nameOf, light: lightNow, offers: null, isOpen: () => !!cur };
+  const api = window.TempleDirector = { open, close, ask, lenses, council, brief, send, sync, fillHome, refresh, cards, chronicle, answer, briefs: () => briefsAll(), bridge: () => !!bridge(), content: () => ownContent(), pickUp, letGo, storeBlock: (d, p, at) => { const r = storeBlock(d, p, at); refresh(); return r; }, nameOf, light: lightNow, offers: null, isOpen: () => !!cur };
 
   function boot() {
     KEY = TS.temple || (document.body && document.body.dataset.temple);

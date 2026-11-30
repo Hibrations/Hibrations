@@ -68,6 +68,7 @@
     a: { name: 'A', house: null }, garr: { name: 'Garr', house: 'fitness' }, hekka: { name: 'Hekka', house: 'esoteric' },
     rak: { name: 'Rak', house: 'cupidity' }, thorn: { name: 'Thorn', house: 'halohorns' }, nokka: { name: 'Nokka', house: 'hibrations' },
     ngoen: { name: 'Ngoen', house: 'kaching' }, paa: { name: 'Paa', house: 'hobby' }, malee: { name: 'Malee', house: 'baby' },
+    kham: { name: 'Kham', house: 'hub' },   // 2026-11-30: the tenth at the table (her thread is the village's 'hub.d'); she has no temple
   };
 
   // ── before the first paint: where am I, when am I ──

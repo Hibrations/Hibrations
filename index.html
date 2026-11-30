@@ -21,6 +21,7 @@
 <script src="talk.js"></script>
 <script src="dayplan.js"></script>
 <script src="director.js"></script>
+<script src="nagavar.js"></script>
 <script src="train_gen.js"></script>
 <style>
 :root {
@@ -3986,6 +3987,8 @@ const Portal = (function() {
       view.appendChild(ts.minimumCard((k) => { if (k === 'sleep') render(); }));
     }
     if (sleepSays) { const sl = el('p', 'ts-sleepline', sleepSays); sl.id = 'home-sleepline'; view.appendChild(sl); }
+    // 2026-11-30: the game's everyday half (nagavar.js): the jetty at this hour, A's brief, the table of ten, letters, sheet, who and what
+    const hold = el('div'); hold.id = 'slot-nagavar'; hold.dataset.slot = 'nagavar'; hold.hidden = true; view.appendChild(hold);
     const dayCard = buildDayCard(now, offers, shelf);
     const also = alsoOpenLink(); if (also) dayCard.appendChild(also);
     view.appendChild(dayCard);
@@ -4110,6 +4113,7 @@ const Portal = (function() {
 
     mount.appendChild(view);
     if (window.TempleDirector) { window.TempleDirector.offers = () => buildOffers(day, train); window.TempleDirector.fillHome(); }
+    if (window.NagavarHome) window.NagavarHome.fill();
   }
 
   Shell.setDateTitle();

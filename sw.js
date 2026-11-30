@@ -6,7 +6,7 @@
 // It never touches localStorage or IndexedDB — Lek's history lives there.
 //
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = '2026-11-28.1';
+const VERSION = '2026-11-30.1';
 const CACHE = 'halohorns-' + VERSION;
 
 const SHELL = [
@@ -21,6 +21,8 @@ const SHELL = [
   './fuel_engine.js', './food_dk.js', './food_dk_dishes.js',
   './faces/a.webp', './faces/garr.webp', './faces/hekka.webp', './faces/rak.webp', './faces/thorn.webp',
   './faces/nokka.webp', './faces/ngoen.webp', './faces/paa.webp', './faces/malee.webp',
+  // 2026-11-30: the game's portraits (the same file names), Kham the tenth, the Nagavar block on home and its jetty at four hours
+  './faces/kham.webp', './nagavar.js', './art/jetty_dawn.webp', './art/jetty_day.webp', './art/jetty_dusk.webp', './art/jetty_night.webp',
   './inner_temple.html', './beast_temple.html', './breath_temple.html', './healing_temple.html',
   './magnetic_temple.html', './hibrations.html', './strings.html', './vocal.html', './mirror.html',
   './body/', './body/index.html', './body/manifest.json', './body/icon.svg',

@@ -45,6 +45,22 @@
 [data-temple="pulse"]{--t:#C08BB5;--t2:#9FD3C7;--t-dim:#684C66;--t-faint:#322837;--t-faint-a:rgba(50,40,55,0.8);--t-text:#C99BBF;--t2-text:#9FD3C7;--t-btn:#C08BB5;--on-btn:#15131B;--on-t:#15131B;--muted:#A79FB0}
 [data-night] [data-temple="pulse"]{--t:#C08BB5;--t2:#9FD3C7;--t-dim:#644862;--t-faint:#2A212E;--t-faint-a:rgba(42,33,46,0.8);--t-text:#C495BA;--t2-text:#9FD3C7;--t-btn:#C08BB5;--on-btn:#0D0C12;--on-t:#0D0C12;--muted:#9C94A6}
 
+/* Nagavar skin (2026-11-30, Lek: "rebuild the portal so it matches the new pc builds"). The game's HUD after its B8
+   pass (apps/nagavar/daily/ui.gd): dark lacquer, a thin gold edge, cream ink, a heavy serif for names. Only the night
+   base and the frame's edges change; every temple keeps its own colour pair above. Remove this block for the old look. */
+:root{--bg:#120D14;--card:#1C151E;--card-a:rgba(28,21,30,0.9);--ink:#F1E6D4;--muted:#B5A48F;--line:#2C2230;--leaf:rgba(199,154,74,.5);--leaf2:rgba(199,154,74,.26)}
+:root[data-night]{--bg:#0B080C;--card:#151017;--card-a:rgba(21,16,23,0.9);--ink:#E2D6C3;--muted:#A69581;--line:#221A24;--leaf:rgba(199,154,74,.4);--leaf2:rgba(199,154,74,.2)}
+:root:not([data-night]) [data-temple]{--muted:#B5A48F}
+:root[data-night] [data-temple]{--muted:#A69581}
+.ts-card{border-color:var(--leaf2);border-radius:12px;box-shadow:inset 0 1px 0 rgba(241,230,212,.03),0 6px 16px -8px rgba(0,0,0,.6)}
+.ts-tt b,.ts-card h2,.ts-arow b{font-family:Georgia,"Noto Serif","Palatino Linotype",serif;font-weight:700;letter-spacing:.005em}
+.ts-tt b{font-size:21px}
+.ts-arow b{font-size:18px}
+button.ts-btn,a.ts-btn{border-radius:10px;background:rgba(31,23,31,.85)}
+.ts-bar{border-top-color:var(--leaf);background:rgba(18,13,20,.97)}
+.ts-bar button.ts-on{box-shadow:inset 0 0 0 1px var(--leaf)}
+.ts-face,button.ts-face{border-color:#C79A4A}
+
 :root{--tl-bottom:86px;--ts-bar:66px;--ts-skyh:290px;color-scheme:dark}
 
 /* ---------- the room ---------- */
